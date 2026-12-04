@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Analytics | Courier Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --analytics-ink: #17263c;
+            --analytics-muted: #718096;
+            --analytics-border: #e5eaf1;
+            --analytics-background: #f4f7fb;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--analytics-background);
+            color: var(--analytics-ink);
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+
+        main {
+            max-width: 1320px;
+            padding-bottom: 3rem;
+            padding-top: 2rem;
+        }
+
+        .page-kicker {
+            color: #64748b;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            margin-bottom: 0.4rem;
+            text-transform: uppercase;
+        }
+
+        .page-title {
+            color: #12243b;
+            font-size: clamp(1.75rem, 3vw, 2.25rem);
+            font-weight: 750;
+            letter-spacing: -0.04em;
+        }
+
+        .page-subtitle,
+        .muted-copy {
+            color: var(--analytics-muted);
+        }
+
+        .analytics-panel,
+        .metric-card {
+            background: #fff;
+            border: 1px solid var(--analytics-border);
+            border-radius: 1rem;
+            box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
+        }
+
+        .analytics-panel .card-body {
+            padding: clamp(1rem, 2.5vw, 1.5rem);
+        }
+
+        .metric-card {
+            border-left: 4px solid var(--metric-accent);
+            height: 100%;
+        }
+
+        .metric-bookings {
+            --metric-accent: #3b82f6;
+            --metric-color: #1d4ed8;
+        }
+
+        .metric-revenue {
+            --metric-accent: #8b5cf6;
+            --metric-color: #6d28d9;
+        }
+
+        .metric-average {
+            --metric-accent: #f59e0b;
+            --metric-color: #b45309;
+        }
+
+        .metric-delivered {
+            --metric-accent: #10b981;
+            --metric-color: #047857;
+        }
+
+        .metric-card .card-body {
+            padding: 1.15rem 1.25rem;
+        }
+
+        .metric-label {
+            color: var(--analytics-muted);
+            font-size: 0.82rem;
+            font-weight: 650;
+            margin-bottom: 0.6rem;
+        }
+
+        .metric-value {
+            color: var(--metric-color);
+            font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+            font-variant-numeric: tabular-nums;
+            font-weight: 750;
+            letter-spacing: -0.04em;
+            margin: 0;
+        }
+
+        .section-title {
+            color: var(--analytics-ink);
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 0.2rem;
+        }
+
+        .section-copy {
+            color: var(--analytics-muted);
+            font-size: 0.85rem;
+            margin-bottom: 0;
+        }
+
+        .table {
+            margin-bottom: 0;
+            vertical-align: middle;
+        }
+
+        .table thead th {
+            background: #f5f7fb;
+            border-bottom: 1px solid var(--analytics-border);
+            color: #526176;
+            font-size: 0.72rem;
+            letter-spacing: 0.055em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .table tbody td {
+            border-color: #edf0f5;
+            color: #334155;
+        }
+
+        .insight-value {
+            color: #1d4ed8;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .form-select,
+        .btn {
+            border-radius: 0.6rem;
+        }
+
+    </style>
+</head>
+
+<body>
+    <div class="container pt-3">
+        {% include "_header.html" %}
+    </div>
+
+    <main class="container">
+        <section class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+            <div>
+                <p class="page-kicker">Business intelligence</p>
+                <h1 class="page-title mb-2">Business analytics</h1>
+                <p class="page-subtitle mb-0">
+                    Understand booking volume, revenue, customer value, and delivery outcomes.
+                </p>
+            </div>
+            <form method="get" action="{{ url_for('business_analytics') }}"
+                  class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label for="analyticsMonth" class="form-label fw-semibold mb-1">Booking period</label>
+                    <select id="analyticsMonth" name="month" class="form-select">
+                        <option value="All" {% if selected_month == "All" %}selected{% endif %}>
+                            All booking dates
+                        </option>
+                        {% for month in available_months %}
+                        <option value="{{ month.month_key }}"
+                                {% if selected_month == month.month_key %}selected{% endif %}>
+                            {{ month.month_label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary px-3">Apply</button>
+                {% if selected_month != "All" %}
+                <a href="{{ url_for('business_analytics') }}" class="btn btn-outline-secondary">Clear</a>
+                {% endif %}
+            </form>
+        </section>
+
+        {% if revenue_summary.total_bookings %}
+        <p class="muted-copy small mb-3">
+            Showing results for
+            {% if selected_month == "All" %}all booking dates{% else %}
+            {{ available_months | selectattr("month_key", "equalto", selected_month) | map(attribute="month_label") | first }}
+            {% endif %}.
+            Revenue is the sum of recorded courier payment amounts.
+        </p>
+        {% endif %}
+
+        <section class="row g-3 mb-4" aria-label="Key business metrics">
+            <div class="col-12 col-sm-6 col-xl-3">
+                <article class="card metric-card metric-bookings">
+                    <div class="card-body">
+                        <p class="metric-label">Total bookings</p>
+                        <p class="metric-value">{{ revenue_summary.total_bookings }}</p>
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <article class="card metric-card metric-revenue">
+                    <div class="card-body">
+                        <p class="metric-label">Recorded revenue</p>
+                        <p class="metric-value">₹{{ "%.2f"|format(revenue_summary.total_revenue|float) }}</p>
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <article class="card metric-card metric-average">
+                    <div class="card-body">
+                        <p class="metric-label">Average booking value</p>
+                        <p class="metric-value">₹{{ "%.2f"|format(revenue_summary.average_amount|float) }}</p>
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <article class="card metric-card metric-delivered">
+                    <div class="card-body">
+                        <p class="metric-label">Delivered rate</p>
+                        <p class="metric-value">{{ delivery_success_rate }}%</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="row g-3 mb-4" aria-label="Business insights">
+            <div class="col-12 col-md-4">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <p class="section-copy mb-2">Most used shipping mode</p>
+                        {% if most_used_mode %}
+                        <p class="insight-value mb-1">{{ most_used_mode.mode_name }}</p>
+                        <p class="section-copy">{{ most_used_mode.total_bookings }} bookings</p>
+                        {% else %}
+                        <p class="insight-value mb-0">No booking data</p>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-md-4">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <p class="section-copy mb-2">Highest revenue shipping mode</p>
+                        {% if highest_revenue_mode %}
+                        <p class="insight-value mb-1">{{ highest_revenue_mode.mode_name }}</p>
+                        <p class="section-copy">
+                            ₹{{ "%.2f"|format(highest_revenue_mode.total_revenue|float) }} revenue
+                        </p>
+                        {% else %}
+                        <p class="insight-value mb-0">No booking data</p>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-md-4">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <p class="section-copy mb-2">Highest value booking</p>
+                        {% if highest_booking %}
+                        <p class="insight-value mb-1">
+                            ₹{{ "%.2f"|format(highest_booking.amount_paid|float) }}
+                        </p>
+                        <p class="section-copy">
+                            #{{ highest_booking.courier_id }} · {{ highest_booking.customer_name }}
+                            · {{ highest_booking.mode_name }}
+                        </p>
+                        <p class="section-copy">Receiver: {{ highest_booking.receiver_name }}</p>
+                        {% else %}
+                        <p class="insight-value mb-0">No booking data</p>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        {% if revenue_summary.total_bookings %}
+        <section class="row g-3">
+            <div class="col-12 col-lg-5">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <h2 class="section-title">Top customers</h2>
+                            <p class="section-copy">Customers ranked by recorded payment amount.</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Customer</th>
+                                        <th>Bookings</th>
+                                        <th class="text-end">Total spend</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for customer in top_customers %}
+                                    <tr>
+                                        <td>{{ customer.customer_name }}</td>
+                                        <td>{{ customer.total_bookings }}</td>
+                                        <td class="text-end">
+                                            ₹{{ "%.2f"|format(customer.total_spent|float) }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-lg-4">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <h2 class="section-title">Shipping mode performance</h2>
+                            <p class="section-copy">Volume and recorded revenue by mode.</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Mode</th>
+                                        <th>Bookings</th>
+                                        <th class="text-end">Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for mode in mode_bookings %}
+                                    <tr>
+                                        <td>{{ mode.mode_name }}</td>
+                                        <td>{{ mode.total_bookings }}</td>
+                                        <td class="text-end">
+                                            ₹{{ "%.2f"|format(mode.total_revenue|float) }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            <div class="col-12 col-lg-3">
+                <article class="card analytics-panel h-100">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <h2 class="section-title">Booking status</h2>
+                            <p class="section-copy">Current booking totals by status.</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Status</th>
+                                        <th class="text-end">Bookings</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for status in status_summary %}
+                                    <tr>
+                                        <td>{{ status.status }}</td>
+                                        <td class="text-end">{{ status.total_bookings }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+        {% else %}
+        <section class="card analytics-panel">
+            <div class="card-body text-center py-5">
+                <h2 class="section-title mb-2">No bookings for this period</h2>
+                <p class="section-copy">
+                    Choose another booking period or create courier bookings to see analytics.
+                </p>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+</body>
+
+</html>
